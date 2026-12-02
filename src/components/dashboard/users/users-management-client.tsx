@@ -482,7 +482,6 @@ export function UsersManagementClient({
                   const defaultRolePerms = getRoleDefaultPermissions(user.role);
                   const effectivePerms = getUserPermissions(user);
                   const hasCustomPermissions =
-                    user.role !== "ADMIN" &&
                     Array.isArray(user.permissions) &&
                     user.permissions.length > 0 &&
                     !(
@@ -532,7 +531,7 @@ export function UsersManagementClient({
                         >
                           <Layers className="w-3 h-3 text-accent" />
                           <span>
-                            {user.role === "ADMIN"
+                            {user.role === "ADMIN" && !hasCustomPermissions
                               ? `${ALL_PERMISSIONS.length} Izin (Akses Penuh)`
                               : hasCustomPermissions
                               ? `${effectivePerms.length} Izin (Kustom)`

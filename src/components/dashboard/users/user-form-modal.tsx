@@ -298,6 +298,19 @@ export function UserFormModal({
         payload.password = password.trim();
       }
 
+      // Peringatan: user menghapus izin kelola pengguna dari akunnya SENDIRI.
+      if (
+        isSelf &&
+        selectedPermissions.length > 0 &&
+        !selectedPermissions.includes("user:update") &&
+        !window.confirm(
+          "Anda menghapus izin 'Kelola Profil & RBAC' dari akun Anda sendiri. Setelah disimpan, Anda tidak bisa lagi mengubah izin pengguna. Lanjutkan?"
+        )
+      ) {
+        setLoading(false);
+        return;
+      }
+
       const url = isEditing ? `/api/users/${user?.id}` : "/api/users";
       const method = isEditing ? "PUT" : "POST";
 

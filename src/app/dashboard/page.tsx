@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import type { Role } from "@prisma/client";
 import { ShieldAlert } from "lucide-react";
@@ -9,6 +10,8 @@ import { MaintenanceDashboard } from "@/components/dashboard/roles/maintenance-d
 import { MarketingDashboard } from "@/components/dashboard/roles/marketing-dashboard";
 import { GuestDashboard } from "@/components/dashboard/roles/guest-dashboard";
 import { getSiteContactConfig } from "@/lib/site-config";
+import { getActiveUser } from "@/lib/auth-guard";
+import { hasUserPermission } from "@/lib/rbac";
 
 export const instant = false;
 
@@ -24,11 +27,20 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const params = searchParams ? await searchParams : {};
   const hasDeniedNotice = Boolean(params.denied);
 
-  const role = (session.user.role as Role) || "MANAJER";
+  // Role & izin dari DB (bukan JWT yang bisa basi); akun nonaktif/dihapus dialihkan ke login.
+  const me = await getActiveUser();
+  if (!me) redirect("/login?error=deactivated");
+  const role = me.role as Role;
   let dashboardView: React.ReactNode = null;
 
   // Data fetching optimized per role
   if (role === "ADMIN") {
+    // Data beranda hanya dimuat bila user punya izin yang sesuai (izin kustom ADMIN dihormati).
+    const canVilla = hasUserPermission(me, "villa:read");
+    const canBooking = hasUserPermission(me, "booking:read");
+    const canReports = hasUserPermission(me, "reports:view");
+    const canUsers = hasUserPermission(me, "user:read");
+    const canActivity = hasUserPermission(me, "activity:view");
     const [
       villaCount,
       bookingCount,
@@ -39,30 +51,38 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       recentLogs,
       usersList,
     ] = await Promise.all([
-      prisma.villas.count(),
-      prisma.bookings.count(),
-      prisma.users.count(),
-      prisma.bookings.count({ where: { status: "PENDING" } }),
-      prisma.bookings.aggregate({
-        where: {
-          status: { in: ["CONFIRMED", "CHECKED_IN", "COMPLETED", "DP", "DP_50"] },
-        },
-        _sum: { totalPrice: true },
-      }),
-      prisma.bookings.findMany({
-        take: 5,
-        orderBy: { createdAt: "desc" },
-        include: { villa: { select: { name: true } } },
-      }),
-      prisma.activity_logs.findMany({
-        take: 5,
-        orderBy: { createdAt: "desc" },
-        include: { user: { select: { name: true, role: true } } },
-      }),
-      prisma.users.findMany({
-        select: { id: true, name: true, email: true, role: true, isActive: true },
-        orderBy: { createdAt: "asc" },
-      }),
+      canVilla ? prisma.villas.count() : Promise.resolve(0),
+      canBooking ? prisma.bookings.count() : Promise.resolve(0),
+      canUsers ? prisma.users.count() : Promise.resolve(0),
+      canBooking ? prisma.bookings.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
+      canReports
+        ? prisma.bookings.aggregate({
+            where: {
+              status: { in: ["CONFIRMED", "CHECKED_IN", "COMPLETED", "DP", "DP_50"] },
+            },
+            _sum: { totalPrice: true },
+          })
+        : Promise.resolve({ _sum: { totalPrice: 0 } }),
+      canBooking
+        ? prisma.bookings.findMany({
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            include: { villa: { select: { name: true } } },
+          })
+        : Promise.resolve([]),
+      canActivity
+        ? prisma.activity_logs.findMany({
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            include: { user: { select: { name: true, role: true } } },
+          })
+        : Promise.resolve([]),
+      canUsers
+        ? prisma.users.findMany({
+            select: { id: true, name: true, email: true, role: true, isActive: true },
+            orderBy: { createdAt: "asc" },
+          })
+        : Promise.resolve([]),
     ]);
 
     const adminData = {

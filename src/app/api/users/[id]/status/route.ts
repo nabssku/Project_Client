@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { hasUserPermission } from "@/lib/rbac";
+import { wouldLockOutAdmins, LOCKOUT_MESSAGE } from "@/lib/rbac-lockout";
 import { z } from "zod";
 
 const toggleStatusSchema = z.object({
@@ -71,6 +72,16 @@ export async function PATCH(
         { error: "Nilai status tidak valid" },
         { status: 400 }
       );
+    }
+
+    if (
+      await wouldLockOutAdmins(targetUserId, {
+        role: targetUser.role,
+        isActive: validated.data.isActive,
+        permissions: targetUser.permissions ?? [],
+      })
+    ) {
+      return NextResponse.json({ error: LOCKOUT_MESSAGE }, { status: 409 });
     }
 
     const updatedUser = await prisma.users.update({

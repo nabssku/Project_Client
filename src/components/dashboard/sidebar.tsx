@@ -79,15 +79,14 @@ export function DashboardSidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const role = user.role as Role;
-  const userPermissions =
-    user.permissions && Array.isArray(user.permissions)
-      ? user.permissions
-      : getPermissions(role);
+  // user.permissions sudah izin efektif dari server (layout): kustom DB, atau default role.
+  const userPermissions: string[] = Array.isArray(user.permissions)
+    ? user.permissions
+    : getPermissions(role);
 
   function filterItems(items: NavItem[]) {
     return items.filter((item) => {
       if (!item.permission) return true;
-      if (role === "ADMIN") return true;
       // Direct permission match
       if (userPermissions.includes(item.permission)) return true;
       // General CMS read allows all CMS sub-modules

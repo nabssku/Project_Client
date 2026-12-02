@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { hasUserPermission } from "@/lib/rbac";
+import { wouldLockOutAdmins, LOCKOUT_MESSAGE } from "@/lib/rbac-lockout";
 import { hash } from "bcryptjs";
 import { z } from "zod";
 import type { Role } from "@prisma/client";
@@ -81,6 +82,17 @@ export async function PUT(
           { status: 403 }
         );
       }
+    }
+
+    // Anti-kunci-total: minimal satu ADMIN aktif tetap memegang user:update setelah simpan.
+    if (
+      await wouldLockOutAdmins(targetUserId, {
+        role: data.role as Role,
+        isActive: data.isActive,
+        permissions: data.permissions,
+      })
+    ) {
+      return NextResponse.json({ error: LOCKOUT_MESSAGE }, { status: 409 });
     }
 
     // Prevent self-lockout: cannot deactivate own account
@@ -205,6 +217,10 @@ export async function DELETE(
         { error: "Forbidden: Anda tidak memiliki izin menghapus pengguna" },
         { status: 403 }
       );
+    }
+
+    if (await wouldLockOutAdmins(targetUserId, null)) {
+      return NextResponse.json({ error: LOCKOUT_MESSAGE }, { status: 409 });
     }
 
     // Hanya ADMIN yang boleh menghapus akun ADMIN
