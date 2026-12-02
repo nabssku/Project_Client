@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { revalidatePath, revalidateTag } from "next/cache";
 import {
   getPaymentTransferBanks,
@@ -31,8 +33,8 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const isStaff = ["ADMIN", "MANAJER"].includes(session.user.role);
-    if (!isStaff) {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "settings:payment")) {
       return NextResponse.json(
         { error: "Forbidden: Hanya Admin atau Manajer yang dapat mengatur nomor rekening" },
         { status: 403 }

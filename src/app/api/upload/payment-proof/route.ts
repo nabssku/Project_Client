@@ -3,12 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { uploadBufferToR2 } from "@/lib/r2";
 import { isBookingExpired } from "@/lib/booking-expiration";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { getSiteContactConfig } from "@/lib/site-config";
 
 export async function POST(request: Request) {
   try {
     const session = await auth();
-    const isStaff = Boolean(session?.user && ["ADMIN", "MANAJER"].includes(session.user.role));
+    const actor = session?.user?.id ? await getActiveUser() : null;
+    const isStaff = Boolean(actor && hasUserPermission(actor, "booking:update"));
 
     const formData = await request.formData();
     const file = formData.get("file") as File | null;

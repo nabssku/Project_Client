@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { z } from "zod";
 
 const updateVillaSchema = z.object({
@@ -75,8 +77,8 @@ export async function PUT(
     // If it is only a quick status change, allow ADMIN or MANAJER or MAINTENANCE
     const isStatusOnly = Object.keys(body).length === 1 && "status" in body;
     if (isStatusOnly) {
-      const allowedRoles = ["ADMIN", "MANAJER", "MAINTENANCE"];
-      if (!allowedRoles.includes(session.user.role)) {
+      const actor = await getActiveUser();
+      if (!actor || !hasUserPermission(actor, "villa:status")) {
         return NextResponse.json(
           { error: "Forbidden: Anda tidak memiliki izin memperbarui status unit" },
           { status: 403 }
@@ -84,9 +86,10 @@ export async function PUT(
       }
     } else {
       // Full update requires ADMIN role
-      if (session.user.role !== "ADMIN") {
+      const actor = await getActiveUser();
+      if (!actor || !hasUserPermission(actor, "villa:update")) {
         return NextResponse.json(
-          { error: "Forbidden: Hanya role ADMIN yang diizinkan mengubah data villa" },
+          { error: "Forbidden: Anda tidak memiliki izin mengubah data villa" },
           { status: 403 }
         );
       }
@@ -171,9 +174,10 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (session.user.role !== "ADMIN") {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:delete")) {
       return NextResponse.json(
-        { error: "Forbidden: Hanya role ADMIN yang diizinkan menghapus unit villa" },
+        { error: "Forbidden: Anda tidak memiliki izin menghapus unit villa" },
         { status: 403 }
       );
     }

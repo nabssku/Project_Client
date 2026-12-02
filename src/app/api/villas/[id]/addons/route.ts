@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { revalidatePath } from "next/cache";
 
 interface RouteParams {
@@ -13,10 +15,8 @@ export async function GET(request: Request, { params }: RouteParams) {
     const { id: villaId } = await params;
 
     // Check auth to determine whether to show inactive addons
-    const session = await auth();
-    const isStaff =
-      session?.user &&
-      ["ADMIN", "MANAJER", "MARKETING"].includes(session.user.role);
+    const staff = await getActiveUser();
+    const isStaff = Boolean(staff && hasUserPermission(staff, "villa:read"));
 
     const addons = await prisma.villa_addons.findMany({
       where: {
@@ -47,7 +47,8 @@ export async function POST(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!["ADMIN", "MANAJER"].includes(session.user.role)) {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:addon")) {
       return NextResponse.json(
         { error: "Hanya Admin dan Manajer yang dapat mengelola addon villa" },
         { status: 403 }

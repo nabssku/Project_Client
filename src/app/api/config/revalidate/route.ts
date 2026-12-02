@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 
 export async function POST(request: Request) {
   try {
@@ -10,8 +12,9 @@ export async function POST(request: Request) {
     const token = searchParams.get("token") || searchParams.get("secret");
     const expectedSecret = process.env.REVALIDATION_SECRET || "villa-luxury-revalidate-secret-2026";
 
+    const actor = session?.user?.id ? await getActiveUser() : null;
     const isAuthorized = Boolean(
-      (session?.user && ["ADMIN", "MANAJER", "MARKETING"].includes(session.user.role)) ||
+      (actor && (hasUserPermission(actor, "settings:update") || hasUserPermission(actor, "cms:update"))) ||
       (token && token === expectedSecret)
     );
 

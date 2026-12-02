@@ -249,7 +249,8 @@ export function getUserPermissions(user: {
   if (user.role === "ADMIN") {
     return ALL_PERMISSIONS;
   }
-  if (user.permissions && Array.isArray(user.permissions)) {
+  // Sesuai dokumentasi di atas: array KOSONG berarti "pakai default role" (default kolom DB = []).
+  if (user.permissions && Array.isArray(user.permissions) && user.permissions.length > 0) {
     return user.permissions as Permission[];
   }
   return rolePermissions[user.role] ?? [];
@@ -267,7 +268,7 @@ export function hasUserPermission(
   if (permissions.includes(permission)) return true;
 
   // Inheritance / Hierarchy mappings:
-  if (permission.startsWith("cms:") && permissions.includes("cms:read")) return true;
+  // cms:read hanya memberi akses baca; TIDAK boleh mewarisi izin tulis (cms:update, cms:hero, dst).
   if (permission === "cms:read" && permissions.some((p) => p.startsWith("cms:"))) return true;
   if (permission.startsWith("cms:") && permissions.includes("cms:update")) return true;
   if (permission === "settings:payment" && permissions.includes("settings:update")) return true;

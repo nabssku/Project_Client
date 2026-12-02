@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { sendBookingConfirmationEmail } from "@/lib/email/resend";
 import { getSiteContactConfig } from "@/lib/site-config";
 
@@ -37,6 +39,33 @@ export async function POST(request: Request, { params }: RouteParams) {
       return NextResponse.json(
         { error: "Data booking tidak ditemukan" },
         { status: 404 }
+      );
+    }
+
+    // Akses: (1) staf dengan izin booking:export, (2) pemilik booking yang login, atau
+    // (3) tamu tanpa akun yang menyebut KODE booking (kode = bukti kepemilikan, sama seperti halaman /booking/[code]).
+    // Mencari lewat id internal (cuid) tanpa login ditolak. Email selalu dikirim ke guestEmail milik booking itu.
+    const actor = await getActiveUser();
+    const isOwner = Boolean(
+      actor &&
+        (booking.userId === actor.id ||
+          booking.guestEmail?.toLowerCase() === actor.email.toLowerCase())
+    );
+    const byPublicCode = id === booking.code;
+    if (!(actor && hasUserPermission(actor, "booking:export")) && !isOwner && !byPublicCode) {
+      return NextResponse.json({ error: "Forbidden" }, { status: actor ? 403 : 401 });
+    }
+
+    // Batas kirim ulang: 1 email / 60 detik per booking (cegah spam ke kotak masuk tamu).
+    const last = await prisma.activity_logs.findFirst({
+      where: { action: "SEND_BOOKING_EMAIL", entityId: booking.code },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    if (last && Date.now() - last.createdAt.getTime() < 60_000) {
+      return NextResponse.json(
+        { error: "Email baru saja dikirim. Coba lagi dalam 1 menit." },
+        { status: 429 }
       );
     }
 

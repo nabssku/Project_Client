@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { applyCenterWatermark } from "@/lib/watermark";
 import { uploadBufferToR2, generateKey } from "@/lib/r2";
@@ -11,8 +13,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const allowedRoles = ["ADMIN", "MANAJER"];
-    if (!allowedRoles.includes(session.user.role)) {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:update")) {
       return NextResponse.json(
         { error: "Forbidden: Hanya role ADMIN atau MANAJER yang dapat mengunggah foto villa" },
         { status: 403 }

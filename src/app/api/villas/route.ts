@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { z } from "zod";
 
 const villaSchema = z.object({
@@ -80,9 +82,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (session.user.role !== "ADMIN") {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:create")) {
       return NextResponse.json(
-        { error: "Forbidden: Hanya role ADMIN yang diizinkan menambah unit villa" },
+        { error: "Forbidden: Anda tidak memiliki izin menambah unit villa" },
         { status: 403 }
       );
     }

@@ -68,6 +68,21 @@ export async function PUT(
     const data = validated.data;
     const cleanEmail = data.email.toLowerCase().trim();
 
+    // Anti-eskalasi: hanya ADMIN yang boleh menyentuh akun ADMIN, mengubah role, atau mengubah izin.
+    // Tanpa ini, pemegang user:update bisa mengambil alih akun admin atau menaikkan dirinya sendiri.
+    if (currentUser.role !== "ADMIN") {
+      const roleChanged = data.role !== targetUser.role;
+      const permsChanged =
+        JSON.stringify([...data.permissions].sort()) !==
+        JSON.stringify([...(targetUser.permissions ?? [])].sort());
+      if (targetUser.role === "ADMIN" || data.role === "ADMIN" || roleChanged || permsChanged) {
+        return NextResponse.json(
+          { error: "Forbidden: Hanya Administrator yang boleh mengubah role, izin, atau akun Administrator" },
+          { status: 403 }
+        );
+      }
+    }
+
     // Prevent self-lockout: cannot deactivate own account
     if (session.user.id === targetUserId && !data.isActive) {
       return NextResponse.json(
@@ -190,6 +205,17 @@ export async function DELETE(
         { error: "Forbidden: Anda tidak memiliki izin menghapus pengguna" },
         { status: 403 }
       );
+    }
+
+    // Hanya ADMIN yang boleh menghapus akun ADMIN
+    {
+      const t = await prisma.users.findUnique({ where: { id: targetUserId }, select: { role: true } });
+      if (currentUser.role !== "ADMIN" && t?.role === "ADMIN") {
+        return NextResponse.json(
+          { error: "Forbidden: Hanya Administrator yang boleh menghapus akun Administrator" },
+          { status: 403 }
+        );
+      }
     }
 
     // Prevent self-deletion
