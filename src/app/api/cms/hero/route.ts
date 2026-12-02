@@ -72,7 +72,7 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
-    const authCheck = await requireApiPermission("cms:update");
+    const authCheck = await requireApiPermission("cms:hero");
     if (!authCheck.success) return authCheck.response;
 
     const body = await request.json();

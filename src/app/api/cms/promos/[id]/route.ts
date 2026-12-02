@@ -41,7 +41,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authCheck = await requireApiPermission("cms:update");
+    const authCheck = await requireApiPermission("cms:promos");
     if (!authCheck.success) return authCheck.response;
 
     const { id } = await params;
@@ -131,7 +131,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authCheck = await requireApiPermission("cms:update");
+    const authCheck = await requireApiPermission("cms:promos");
     if (!authCheck.success) return authCheck.response;
 
     const { id } = await params;

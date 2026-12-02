@@ -56,6 +56,13 @@ export async function PATCH(
       );
     }
 
+    if (currentUser.role !== "ADMIN" && targetUser.role === "ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Hanya Administrator yang boleh mengubah status akun Administrator" },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const validated = toggleStatusSchema.safeParse(body);
 

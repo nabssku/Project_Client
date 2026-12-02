@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { z } from "zod";
 import { hash } from "bcryptjs";
 import { calculateStayBreakdown } from "@/lib/pricing";
@@ -69,14 +71,19 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (session.user.role === "GUEST") {
-      // Guests only see their own bookings
+    const viewer = await getActiveUser();
+    if (!viewer) {
+      return NextResponse.json({ error: "Akun tidak aktif atau sesi tidak valid" }, { status: 403 });
+    }
+
+    if (!hasUserPermission(viewer, "booking:read")) {
+      // Tanpa izin booking:read (mis. GUEST): hanya reservasi milik sendiri
       where.OR = [
-        { userId: session.user.id },
-        { guestEmail: session.user.email?.toLowerCase() },
+        { userId: viewer.id },
+        { guestEmail: viewer.email?.toLowerCase() },
       ];
     } else {
-      // ADMIN & MANAJER can filter
+      // Staf dengan izin booking:read boleh memfilter
       if (status && status !== "ALL") {
         where.status = status;
       }
@@ -156,9 +163,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const isManagerOrAdmin = Boolean(
-      session?.user && (session.user.role === "MANAJER" || session.user.role === "ADMIN")
-    );
+    const actorForBooking = session?.user?.id ? await getActiveUser() : null;
+    const isManagerOrAdmin = Boolean(actorForBooking && hasUserPermission(actorForBooking, "booking:create"));
 
     // Guard: Batasi maksimal durasi menginap 30 malam untuk mencegah resource exhaustion (DoS)
     const totalNights = differenceInCalendarDays(checkOutDate, checkInDate);

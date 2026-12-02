@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { z } from "zod";
 
 const holidayPriceSchema = z.object({
@@ -70,8 +72,8 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const allowedRoles = ["ADMIN", "MANAJER"];
-    if (!allowedRoles.includes(session.user.role)) {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:pricing")) {
       return NextResponse.json(
         { error: "Forbidden: Hanya Admin atau Manajer yang dapat mengatur tarif" },
         { status: 403 }
@@ -198,8 +200,8 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const allowedRoles = ["ADMIN", "MANAJER"];
-    if (!allowedRoles.includes(session.user.role)) {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:pricing")) {
       return NextResponse.json(
         { error: "Forbidden: Hanya Admin atau Manajer yang dapat menghapus tarif" },
         { status: 403 }

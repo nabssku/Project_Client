@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { revalidatePath, revalidateTag } from "next/cache";
 
 export async function GET() {
@@ -39,7 +41,8 @@ export async function PUT(request: Request) {
     }
 
     // Strict role check: Only ADMIN can edit general site configs
-    if (session.user.role !== "ADMIN") {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "settings:update")) {
       return NextResponse.json(
         {
           error:

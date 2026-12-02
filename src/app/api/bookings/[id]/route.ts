@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { z } from "zod";
 import { getSiteContactConfig } from "@/lib/site-config";
 
@@ -61,18 +63,23 @@ export async function GET(request: Request, { params }: RouteParams) {
     }
 
     // Authorization check:
-    // 1. ADMIN and MANAJER have full access.
-    // 2. GUEST user can only access if they own it (userId or guestEmail).
-    // 3. Unauthenticated access is allowed ONLY when querying by public booking code (e.g. from /booking/[code]).
-    if (session?.user) {
-      const isManagerOrAdmin = ["ADMIN", "MANAJER"].includes(session.user.role);
-      const isOwner =
-        booking.userId === session.user.id ||
-        booking.guestEmail?.toLowerCase() === session.user.email?.toLowerCase();
-
-      if (!isManagerOrAdmin && !isOwner && id !== booking.code) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+    // 1. Staf dengan izin booking:read (dari DB, bukan JWT) boleh melihat semuanya.
+    // 2. User login hanya boleh melihat miliknya (userId / guestEmail).
+    // 3. Tanpa login: HANYA lewat kode booking (/booking/[code]). Id internal (cuid) tanpa login ditolak,
+    //    supaya data tamu tidak bisa diambil dengan menebak/membocorkan id.
+    const viewer = session?.user ? await getActiveUser() : null;
+    const isStaffViewer = Boolean(viewer && hasUserPermission(viewer, "booking:read"));
+    const isOwner = Boolean(
+      viewer &&
+        (booking.userId === viewer.id ||
+          booking.guestEmail?.toLowerCase() === viewer.email.toLowerCase())
+    );
+    const byPublicCode = id === booking.code;
+    if (!isStaffViewer && !isOwner && !byPublicCode) {
+      return NextResponse.json(
+        { error: viewer || session?.user ? "Forbidden" : "Booking tidak ditemukan" },
+        { status: viewer || session?.user ? 403 : 404 }
+      );
     }
 
     return NextResponse.json({
@@ -95,7 +102,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const isStaff = ["ADMIN", "MANAJER"].includes(session.user.role);
+    const actor = await getActiveUser();
+    const isStaff = Boolean(actor && hasUserPermission(actor, "booking:update"));
     if (!isStaff) {
       return NextResponse.json(
         { error: "Forbidden: Hanya Admin atau Manajer yang dapat mengubah status pesanan" },

@@ -112,19 +112,16 @@ export async function requireApiPermission(
         permissions: true,
       },
     });
-  } catch (err: any) {
-    console.error("Warning: DB query error in requirePagePermission:", err?.message || err);
-    // Jika koneksi Neon timeout/sleep sementara, gunakan kredensial valid dari JWT session
-    if (session.user.role) {
-      user = {
-        id: session.user.id,
-        name: session.user.name || "Pengguna",
-        email: session.user.email || "",
-        role: session.user.role as Role,
-        isActive: true,
-        permissions: [] as string[],
-      };
-    }
+  } catch (err) {
+    // Fail-closed: jika DB tidak terjangkau, jangan percaya role di JWT (bisa basi / sudah dicabut).
+    console.error("DB query error in requireApiPermission:", err instanceof Error ? err.message : err);
+    return {
+      success: false,
+      response: NextResponse.json(
+        { error: "Layanan sementara tidak tersedia. Coba lagi." },
+        { status: 503 }
+      ),
+    };
   }
 
   if (!user || !user.isActive) {
@@ -162,4 +159,30 @@ export async function requireApiPermission(
       permissions: effectivePermissions,
     },
   };
+}
+
+/**
+ * Ambil user aktif dari DB (bukan dari JWT, karena role/izin di JWT bisa basi).
+ * Mengembalikan null bila tidak login, akun nonaktif/dihapus, atau DB tidak terjangkau (fail-closed).
+ */
+export async function getActiveUser(): Promise<{
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  permissions: string[];
+} | null> {
+  const session = await auth();
+  if (!session?.user?.id) return null;
+  try {
+    const u = await prisma.users.findUnique({
+      where: { id: session.user.id },
+      select: { id: true, name: true, email: true, role: true, isActive: true, permissions: true },
+    });
+    if (!u || !u.isActive) return null;
+    return { id: u.id, name: u.name, email: u.email, role: u.role, permissions: u.permissions };
+  } catch (err) {
+    console.error("DB query error in getActiveUser:", err instanceof Error ? err.message : err);
+    return null;
+  }
 }

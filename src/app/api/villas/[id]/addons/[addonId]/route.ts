@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { hasUserPermission } from "@/lib/rbac";
+import { getActiveUser } from "@/lib/auth-guard";
 import { revalidatePath } from "next/cache";
 
 interface RouteParams {
@@ -15,7 +17,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!["ADMIN", "MANAJER"].includes(session.user.role)) {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:addon")) {
       return NextResponse.json(
         { error: "Hanya Admin dan Manajer yang dapat mengedit addon villa" },
         { status: 403 }
@@ -95,7 +98,8 @@ export async function DELETE(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!["ADMIN", "MANAJER"].includes(session.user.role)) {
+    const actor = await getActiveUser();
+    if (!actor || !hasUserPermission(actor, "villa:addon")) {
       return NextResponse.json(
         { error: "Hanya Admin dan Manajer yang dapat menghapus addon villa" },
         { status: 403 }

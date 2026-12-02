@@ -121,6 +121,13 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const validated = createUserSchema.safeParse(body);
+    if (validated.success && currentUser.role !== "ADMIN" &&
+        (validated.data.role === "ADMIN" || validated.data.permissions.length > 0)) {
+      return NextResponse.json(
+        { error: "Forbidden: Hanya Administrator yang boleh membuat akun Administrator atau menetapkan izin khusus" },
+        { status: 403 }
+      );
+    }
 
     if (!validated.success) {
       return NextResponse.json(
