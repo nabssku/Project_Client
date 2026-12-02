@@ -35,6 +35,7 @@ interface SettingsClientProps {
   initialBanks: BankAccount[];
   initialConfigs: Record<string, string>;
   userRole: string;
+  canEditSite: boolean;
 }
 
 const POPULAR_BANKS = [
@@ -321,8 +322,10 @@ export function SettingsClient({
   initialBanks,
   initialConfigs,
   userRole,
+  canEditSite,
 }: SettingsClientProps) {
-  const isAdmin = userRole === "ADMIN";
+  // Hak ubah konfigurasi situs mengikuti izin settings:update (dari DB), bukan role.
+  const isAdmin = canEditSite;
   const [activeMainTab, setActiveMainTab] = useState<"site" | "payment">("site");
 
   // Site Configs State
@@ -423,7 +426,7 @@ export function SettingsClient({
   // Save General Site Configs (Admin Only)
   const handleSaveSiteConfigs = async () => {
     if (!isAdmin) {
-      setSiteError("Hanya akun dengan role Administrator yang dapat menyimpan konfigurasi situs.");
+      setSiteError("Akun Anda tidak memiliki izin settings:update untuk menyimpan konfigurasi situs.");
       return;
     }
 

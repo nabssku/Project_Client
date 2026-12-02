@@ -32,6 +32,9 @@ export default async function VillasDashboardPage() {
     <VillaListClient
       initialVillas={JSON.parse(JSON.stringify(villas))}
       userRole={user.role}
+      canCreate={user.permissions.includes("villa:create")}
+      canUpdate={user.permissions.includes("villa:update")}
+      canDelete={user.permissions.includes("villa:delete")}
     />
   );
 }

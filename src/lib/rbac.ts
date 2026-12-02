@@ -246,10 +246,8 @@ export function getUserPermissions(user: {
   role: Role;
   permissions?: string[] | null;
 }): Permission[] {
-  if (user.role === "ADMIN") {
-    return ALL_PERMISSIONS;
-  }
-  // Sesuai dokumentasi di atas: array KOSONG berarti "pakai default role" (default kolom DB = []).
+  // Izin kustom di DB adalah sumber kebenaran untuk SEMUA role, termasuk ADMIN.
+  // Array KOSONG berarti "pakai default role" (default kolom DB = []); default ADMIN = semua izin.
   if (user.permissions && Array.isArray(user.permissions) && user.permissions.length > 0) {
     return user.permissions as Permission[];
   }
@@ -263,7 +261,6 @@ export function hasUserPermission(
   user: { role: Role; permissions?: string[] | null },
   permission: Permission
 ): boolean {
-  if (user.role === "ADMIN") return true;
   const permissions = getUserPermissions(user);
   if (permissions.includes(permission)) return true;
 

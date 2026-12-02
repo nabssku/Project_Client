@@ -53,10 +53,12 @@ interface VillaItem {
 interface VillaListClientProps {
   initialVillas: VillaItem[];
   userRole: string;
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
 }
 
-export function VillaListClient({ initialVillas, userRole }: VillaListClientProps) {
-  const isAdmin = userRole === "ADMIN";
+export function VillaListClient({ initialVillas, canCreate, canUpdate, canDelete }: VillaListClientProps) {
 
   const [villas, setVillas] = useState<VillaItem[]>(initialVillas);
   const [search, setSearch] = useState("");
@@ -172,7 +174,7 @@ export function VillaListClient({ initialVillas, userRole }: VillaListClientProp
           </p>
         </div>
 
-        {isAdmin && (
+        {canCreate && (
           <Link
             href="/dashboard/villas/new"
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-accent hover:text-primary-dark transition-all self-start sm:self-auto cursor-pointer"
@@ -437,7 +439,7 @@ export function VillaListClient({ initialVillas, userRole }: VillaListClientProp
                         <span>Add-on</span>
                       </button>
 
-                      {isAdmin && (
+                      {canUpdate && (
                         <>
                           <Link
                             href={`/dashboard/villas/${villa.id}/edit`}
@@ -446,7 +448,10 @@ export function VillaListClient({ initialVillas, userRole }: VillaListClientProp
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </Link>
-
+                        </>
+                      )}
+                      {canDelete && (
+                        <>
                           <button
                             type="button"
                             onClick={() =>
@@ -564,7 +569,7 @@ export function VillaListClient({ initialVillas, userRole }: VillaListClientProp
                           <Package className="h-3.5 w-3.5 text-accent" />
                         </button>
 
-                        {isAdmin && (
+                        {canUpdate && (
                           <>
                             <Link
                               href={`/dashboard/villas/${villa.id}/edit`}
@@ -573,6 +578,10 @@ export function VillaListClient({ initialVillas, userRole }: VillaListClientProp
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </Link>
+                          </>
+                        )}
+                        {canDelete && (
+                          <>
                             <button
                               type="button"
                               onClick={() =>

@@ -23,6 +23,7 @@ export default async function DashboardSettingsPage() {
       initialBanks={banks}
       initialConfigs={configsMap}
       userRole={user.role}
+      canEditSite={user.permissions.includes("settings:update")}
     />
   );
 }

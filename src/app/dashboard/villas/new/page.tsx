@@ -1,6 +1,4 @@
-import { auth } from "@/lib/auth";
-import { redirect } from "next/navigation";
-import { connection } from "next/server";
+import { requirePagePermission } from "@/lib/auth-guard";
 import { VillaForm } from "@/components/dashboard/villas/villa-form";
 
 export const instant = false;
@@ -11,17 +9,8 @@ export const metadata = {
 };
 
 export default async function NewVillaPage() {
-  await connection();
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  // Strict RBAC: Only ADMIN can access new villa form
-  if (session.user.role !== "ADMIN") {
-    redirect("/dashboard/villas");
-  }
+  // Izin dari DB (bukan role JWT): butuh villa:create
+  await requirePagePermission("villa:create");
 
   return <VillaForm />;
 }

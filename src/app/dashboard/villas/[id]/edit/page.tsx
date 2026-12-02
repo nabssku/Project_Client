@@ -1,6 +1,5 @@
-import { auth } from "@/lib/auth";
+import { requirePagePermission } from "@/lib/auth-guard";
 import { redirect, notFound } from "next/navigation";
-import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { VillaForm } from "@/components/dashboard/villas/villa-form";
 
@@ -27,17 +26,8 @@ export default async function EditVillaPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await connection();
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  // Strict RBAC: Only ADMIN can access edit villa form
-  if (session.user.role !== "ADMIN") {
-    redirect("/dashboard/villas");
-  }
+  // Izin dari DB (bukan role JWT): butuh villa:update
+  await requirePagePermission("villa:update");
 
   const { id } = await params;
   const villa = await prisma.villas.findUnique({
