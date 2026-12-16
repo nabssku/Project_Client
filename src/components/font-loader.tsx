@@ -305,6 +305,13 @@ export function FontLoader({
     .bg-\\[\\#C8A44E\\].text-white, .bg-\\[\\#c8a44e\\].text-white { color: var(--accent-foreground) !important; }
     .bg-\\[\\#d4b366\\].text-white, .bg-\\[\\#D4B366\\].text-white { color: var(--accent-light-foreground) !important; }
 
+    /* Prefixed variants (hover: / group-hover:): elemen ini tidak punya kelas text-white polos,
+       jadi pasangan polos di atas tidak cocok. */
+    .hover\\:bg-accent.hover\\:text-white:hover, .hover\\:bg-accent:hover .hover\\:text-white { color: var(--accent-foreground) !important; }
+    .hover\\:bg-accent-light.hover\\:text-white:hover, .hover\\:bg-accent-light:hover .hover\\:text-white { color: var(--accent-light-foreground) !important; }
+    .group:hover .group-hover\\:bg-accent.group-hover\\:text-white { color: var(--accent-foreground) !important; }
+    .group:hover .group-hover\\:bg-accent-light.group-hover\\:text-white { color: var(--accent-light-foreground) !important; }
+
     [class*="bg-[#C8A44E]/"], [class*="bg-[#c8a44e]/"] {
       background-color: color-mix(in srgb, var(--accent) 15%, transparent) !important;
     }
