@@ -48,8 +48,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Booking tidak ditemukan" }, { status: 404 });
     }
 
-    // Check if payment deadline has expired
-    if (isBookingExpired(booking.checkIn, booking.villa?.checkInTime)) {
+    // Check if payment deadline has expired (guests only; staff may upload anytime)
+    if (!isStaff && isBookingExpired(booking.checkIn, booking.villa?.checkInTime)) {
       if (booking.status === "PENDING") {
         await prisma.bookings.update({
           where: { id: booking.id },

@@ -274,19 +274,27 @@ export async function POST(request: Request) {
     let validPromoCode: string | null = null;
 
     if (data.promoCode && data.promoCode.trim()) {
+      const requestedPromoCode = data.promoCode.trim().toUpperCase();
       const promo = await prisma.promos.findFirst({
         where: {
-          code: data.promoCode.trim().toUpperCase(),
+          code: requestedPromoCode,
           isActive: true,
           validFrom: { lte: new Date() },
           validUntil: { gte: new Date() },
         },
       });
 
-      if (promo) {
-        discountAmount = Math.round((stay.subtotal * promo.discountPercent) / 100);
-        validPromoCode = promo.code;
+      if (!promo) {
+        return NextResponse.json(
+          {
+            error: `Kode promo "${requestedPromoCode}" tidak valid, sudah kedaluwarsa, atau tidak aktif. Hapus atau ganti kodenya lalu coba lagi.`,
+          },
+          { status: 400 }
+        );
       }
+
+      discountAmount = Math.round((stay.subtotal * promo.discountPercent) / 100);
+      validPromoCode = promo.code;
     }
 
     // 2b. Add-ons Calculation & Verification

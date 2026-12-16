@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { format, parseISO, subDays } from "date-fns";
@@ -218,6 +218,19 @@ export function ManagerBookingsClient({
   const [createdDirectCode, setCreatedDirectCode] = useState<string | null>(
     null
   );
+  const [directPromos, setDirectPromos] = useState<
+    Array<{
+      id: string;
+      code: string;
+      title: string;
+      discountPercent: number;
+      validFrom: string;
+      validUntil: string;
+    }>
+  >([]);
+  const [directPromosLoading, setDirectPromosLoading] = useState(false);
+  const [directPromosError, setDirectPromosError] = useState("");
+  const [directPromoCode, setDirectPromoCode] = useState("");
 
   // Manager Settlement Upload Modal
   const [settlementModal, setSettlementModal] = useState<{
@@ -252,6 +265,52 @@ export function ManagerBookingsClient({
       return null;
     }
   }, [selectedDirectVilla, directCheckIn, directCheckOut]);
+
+  // Muat daftar promo aktif saat modal Direct Order dibuka
+  const loadDirectPromos = React.useCallback(async () => {
+    setDirectPromosLoading(true);
+    setDirectPromosError("");
+    try {
+      const res = await fetch("/api/promos/active");
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Gagal memuat daftar promo");
+      }
+      setDirectPromos(Array.isArray(data.promos) ? data.promos : []);
+    } catch (err) {
+      setDirectPromos([]);
+      setDirectPromosError(
+        err instanceof Error ? err.message : "Gagal memuat daftar promo"
+      );
+    } finally {
+      setDirectPromosLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (directBookingOpen && directPromos.length === 0 && !directPromosLoading) {
+      loadDirectPromos();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [directBookingOpen]);
+
+  const directPromo = useMemo(
+    () => directPromos.find((p) => p.code === directPromoCode) || null,
+    [directPromos, directPromoCode]
+  );
+
+  const directDiscount = useMemo(
+    () =>
+      directPromo && directPricingBreakdown
+        ? Math.round((directPricingBreakdown.subtotal * directPromo.discountPercent) / 100)
+        : 0,
+    [directPromo, directPricingBreakdown]
+  );
+
+  const directTotal = useMemo(
+    () => Math.max(0, (directPricingBreakdown?.subtotal || 0) - directDiscount),
+    [directPricingBreakdown, directDiscount]
+  );
 
   // Status update loading state
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -580,6 +639,11 @@ Status: ${b.status}`;
   };
 
   // Submit Direct Booking
+  const closeDirectBookingModal = () => {
+    setDirectPromoCode("");
+    setDirectBookingOpen(false);
+  };
+
   const handleCreateDirectBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     setDirectError("");
@@ -590,7 +654,7 @@ Status: ${b.status}`;
         directStatus === "DP" || (directStatus as string) === "DP_50"
           ? parseInt(directDpAmount) ||
             (directPricingBreakdown
-              ? Math.round(directPricingBreakdown.subtotal * 0.5)
+              ? Math.round(directTotal * 0.5)
               : undefined)
           : undefined;
 
@@ -608,6 +672,7 @@ Status: ${b.status}`;
         adminNotes: directAdminNotes.trim() || undefined,
         directBookingStatus: directStatus,
         dpAmount: numDp,
+        promoCode: directPromoCode || undefined,
       };
 
       const res = await fetch("/api/bookings", {
@@ -2478,7 +2543,7 @@ Status: ${b.status}`;
               </div>
               <button
                 type="button"
-                onClick={() => setDirectBookingOpen(false)}
+                onClick={closeDirectBookingModal}
                 className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2513,7 +2578,7 @@ Status: ${b.status}`;
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDirectBookingOpen(false)}
+                    onClick={closeDirectBookingModal}
                     className="px-5 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:bg-accent-light cursor-pointer"
                   >
                     Tutup
@@ -2653,6 +2718,69 @@ Status: ${b.status}`;
                   </div>
                 </div>
 
+                {/* Promo Code Picker */}
+                <div className="p-3.5 rounded-2xl bg-cream/70 border border-gray-200 space-y-1.5">
+                  <label
+                    htmlFor="direct-promo-code"
+                    className="block text-xs font-semibold text-gray-700"
+                  >
+                    Kode Promo (Opsional)
+                  </label>
+                  <select
+                    id="direct-promo-code"
+                    value={directPromoCode}
+                    onChange={(e) => setDirectPromoCode(e.target.value)}
+                    disabled={directPromosLoading || directPromos.length === 0}
+                    aria-describedby="direct-promo-help"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-accent disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    {directPromosLoading ? (
+                      <option value="">Memuat daftar promo...</option>
+                    ) : directPromos.length === 0 ? (
+                      <option value="">Tidak ada promo aktif saat ini</option>
+                    ) : (
+                      <>
+                        <option value="">Tanpa promo (harga normal)</option>
+                        {directPromos.map((p) => (
+                          <option key={p.id} value={p.code}>
+                            {p.code}, diskon {p.discountPercent}%, sampai{" "}
+                            {new Date(p.validUntil).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </option>
+                        ))}
+                      </>
+                    )}
+                  </select>
+                  {directPromosError ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <p
+                        id="direct-promo-help"
+                        className="text-[11px] text-rose-600"
+                      >
+                        Gagal memuat daftar promo.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={loadDirectPromos}
+                        className="text-[11px] font-semibold text-accent hover:text-accent-light cursor-pointer shrink-0"
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  ) : (
+                    <p id="direct-promo-help" className="text-[11px] text-gray-500">
+                      {directPromosLoading
+                        ? "Sedang mengambil daftar promo aktif."
+                        : directPromos.length === 0
+                          ? "Belum ada promo aktif. Booking tetap bisa disimpan dengan harga normal."
+                          : "Pilih promo untuk memakai diskon. Diskon dihitung dari sewa villa, tanpa add-on."}
+                    </p>
+                  )}
+                </div>
+
                 {/* Status Selector */}
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
@@ -2692,7 +2820,7 @@ Status: ${b.status}`;
                             type="button"
                             onClick={() =>
                               setDirectDpAmount(
-                                String(Math.round(directPricingBreakdown.subtotal * 0.3))
+                                String(Math.round(directTotal * 0.3))
                               )
                             }
                             className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white border border-sky-200 text-sky-800 hover:bg-sky-100 transition-colors cursor-pointer"
@@ -2703,7 +2831,7 @@ Status: ${b.status}`;
                             type="button"
                             onClick={() =>
                               setDirectDpAmount(
-                                String(Math.round(directPricingBreakdown.subtotal * 0.5))
+                                String(Math.round(directTotal * 0.5))
                               )
                             }
                             className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white border border-sky-200 text-sky-800 hover:bg-sky-100 transition-colors cursor-pointer"
@@ -2720,12 +2848,12 @@ Status: ${b.status}`;
                       <input
                         type="number"
                         min={1}
-                        max={directPricingBreakdown?.subtotal}
+                        max={directTotal}
                         value={directDpAmount}
                         onChange={(e) => setDirectDpAmount(e.target.value)}
                         placeholder={
                           directPricingBreakdown
-                            ? String(Math.round(directPricingBreakdown.subtotal * 0.5))
+                            ? String(Math.round(directTotal * 0.5))
                             : "Masukkan nominal DP"
                         }
                         className="w-full pl-9 pr-3 py-2 rounded-xl border border-sky-300 text-xs font-bold bg-white focus:outline-none focus:ring-1 focus:ring-accent"
@@ -2764,11 +2892,35 @@ Status: ${b.status}`;
                     {directStatus === "DP" || (directStatus as string) === "DP_50" ? (() => {
                       const numDp = directDpAmount
                         ? parseInt(directDpAmount) || 0
-                        : Math.round(directPricingBreakdown.subtotal * 0.5);
-                      const sisa = Math.max(0, directPricingBreakdown.subtotal - numDp);
+                        : Math.round(directTotal * 0.5);
+                      const sisa = Math.max(0, directTotal - numDp);
 
                       return (
                         <div className="pt-2 border-t border-dashed border-gray-300 space-y-1">
+                          <div className="flex justify-between font-semibold text-gray-700">
+                            <span>
+                              Subtotal Sewa ({directPricingBreakdown.nights} malam):
+                            </span>
+                            <span className="tabular-nums">
+                              {formatIDR(directPricingBreakdown.subtotal)}
+                            </span>
+                          </div>
+                          {directDiscount > 0 && directPromo && (
+                            <div className="flex justify-between font-semibold text-emerald-700">
+                              <span>
+                                Diskon Promo [{directPromo.code}] ({directPromo.discountPercent}%):
+                              </span>
+                              <span className="tabular-nums">
+                                -{formatIDR(directDiscount)}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex justify-between font-bold text-primary">
+                            <span>Total Tagihan Tamu:</span>
+                            <span className="tabular-nums">
+                              {formatIDR(directTotal)}
+                            </span>
+                          </div>
                           <div className="flex justify-between font-semibold text-emerald-700">
                             <span>Tagihan DP Diterima:</span>
                             <span className="tabular-nums">
@@ -2795,15 +2947,35 @@ Status: ${b.status}`;
                         </div>
                       );
                     })() : (
-                      <div className="pt-2 border-t border-dashed border-gray-300 flex justify-between font-bold text-primary">
-                        <span>
-                          {directStatus === "CONFIRMED"
-                            ? "Total Lunas:"
-                            : "Total Tagihan Tamu:"}
-                        </span>
-                        <span className="text-accent text-sm tabular-nums">
-                          {formatIDR(directPricingBreakdown.subtotal)}
-                        </span>
+                      <div className="pt-2 border-t border-dashed border-gray-300 space-y-1">
+                        <div className="flex justify-between font-semibold text-gray-700">
+                          <span>
+                            Subtotal Sewa ({directPricingBreakdown.nights} malam):
+                          </span>
+                          <span className="tabular-nums">
+                            {formatIDR(directPricingBreakdown.subtotal)}
+                          </span>
+                        </div>
+                        {directDiscount > 0 && directPromo && (
+                          <div className="flex justify-between font-semibold text-emerald-700">
+                            <span>
+                              Diskon Promo [{directPromo.code}] ({directPromo.discountPercent}%):
+                            </span>
+                            <span className="tabular-nums">
+                              -{formatIDR(directDiscount)}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex justify-between font-bold text-primary">
+                          <span>
+                            {directStatus === "CONFIRMED"
+                              ? "Total Lunas:"
+                              : "Total Tagihan Tamu:"}
+                          </span>
+                          <span className="text-accent text-sm tabular-nums">
+                            {formatIDR(directTotal)}
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -3100,6 +3272,9 @@ Status: ${b.status}`;
                   </span>
                   <span className="text-[10px] text-sky-700 mt-0.5">
                     JPG, PNG, WebP atau PDF (Maks. 10MB)
+                  </span>
+                  <span className="text-[10px] text-gray-500 mt-1">
+                    Staf dapat mengunggah bukti kapan saja, termasuk setelah jadwal check-in.
                   </span>
                   <input
                     type="file"
