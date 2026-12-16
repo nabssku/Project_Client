@@ -27,6 +27,65 @@ const FONT_MAP: Record<string, string> = {
   "Crimson Text": "family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600",
 };
 
+const ACCENT_FOREGROUND_DARK = "#1a1a2e";
+const ACCENT_FOREGROUND_LIGHT = "#ffffff";
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  try {
+    const cleanHex = hex.replace("#", "").trim();
+    if (cleanHex.length !== 6 && cleanHex.length !== 3) return null;
+    const fullHex =
+      cleanHex.length === 3
+        ? cleanHex
+            .split("")
+            .map((c) => c + c)
+            .join("")
+        : cleanHex;
+    const num = parseInt(fullHex, 16);
+    if (isNaN(num)) return null;
+    return {
+      r: (num >> 16) & 0xff,
+      g: (num >> 8) & 0xff,
+      b: num & 0xff,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function relativeLuminance(hex: string): number | null {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return null;
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return (
+    0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b)
+  );
+}
+
+function contrastRatio(hexA: string, hexB: string): number | null {
+  const lumA = relativeLuminance(hexA);
+  const lumB = relativeLuminance(hexB);
+  if (lumA === null || lumB === null) return null;
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * Memilih warna teks di atas latar emas supaya kontrasnya lulus WCAG AA.
+ * Dipakai karena warna emas bersifat dinamis (bisa diubah admin dari CMS),
+ * jadi warna teksnya harus dihitung ulang, bukan dipatok satu nilai.
+ */
+export function pickAccentForeground(backgroundHex: string): string {
+  const navy = contrastRatio(ACCENT_FOREGROUND_DARK, backgroundHex);
+  const white = contrastRatio(ACCENT_FOREGROUND_LIGHT, backgroundHex);
+  if (navy === null || white === null) return ACCENT_FOREGROUND_DARK;
+  return navy >= white ? ACCENT_FOREGROUND_DARK : ACCENT_FOREGROUND_LIGHT;
+}
+
 function adjustHex(hex: string, percent: number): string {
   try {
     const cleanHex = hex.replace("#", "").trim();
@@ -127,6 +186,8 @@ export function FontLoader({
 
   const primaryDark = adjustHex(theme.primaryColor, -16);
   const accentLight = adjustHex(theme.secondaryColor, 14);
+  const accentForeground = pickAccentForeground(theme.secondaryColor);
+  const accentLightForeground = pickAccentForeground(accentLight);
 
   useEffect(() => {
     // 1. Remove existing font links
@@ -171,6 +232,10 @@ export function FontLoader({
     root.style.setProperty("--color-accent", theme.secondaryColor);
     root.style.setProperty("--accent-light", accentLight);
     root.style.setProperty("--color-accent-light", accentLight);
+    root.style.setProperty("--accent-foreground", accentForeground);
+    root.style.setProperty("--color-accent-foreground", accentForeground);
+    root.style.setProperty("--accent-light-foreground", accentLightForeground);
+    root.style.setProperty("--color-accent-light-foreground", accentLightForeground);
     root.style.setProperty("--ring", theme.secondaryColor);
     root.style.setProperty("--color-ring", theme.secondaryColor);
   }, [
@@ -180,6 +245,8 @@ export function FontLoader({
     theme.secondaryColor,
     primaryDark,
     accentLight,
+    accentForeground,
+    accentLightForeground,
   ]);
 
   // Server-rendered inline style to guarantee instant correct colors & typography everywhere
@@ -193,6 +260,10 @@ export function FontLoader({
       --accent-light: ${accentLight} !important;
       --color-accent: ${theme.secondaryColor} !important;
       --color-accent-light: ${accentLight} !important;
+      --accent-foreground: ${accentForeground} !important;
+      --color-accent-foreground: ${accentForeground} !important;
+      --accent-light-foreground: ${accentLightForeground} !important;
+      --color-accent-light-foreground: ${accentLightForeground} !important;
       --ring: ${theme.secondaryColor} !important;
       --color-ring: ${theme.secondaryColor} !important;
       --font-sans: "${theme.bodyFont}", system-ui, -apple-system, sans-serif !important;
@@ -224,6 +295,22 @@ export function FontLoader({
     .bg-\\[\\#d4b366\\], .bg-\\[\\#D4B366\\], .bg-\\[\\#d6b25a\\] { background-color: var(--accent-light) !important; }
     .text-\\[\\#d4b366\\], .text-\\[\\#D4B366\\], .text-\\[\\#d6b25a\\] { color: var(--accent-light) !important; }
     .border-\\[\\#d4b366\\], .border-\\[\\#D4B366\\], .border-\\[\\#d6b25a\\] { border-color: var(--accent-light) !important; }
+
+    /* Kontras teks di atas latar emas: putih gagal WCAG AA, jadi teksnya ikut token.
+       Pasangan kelas memberi spesifisitas 0,2,0 sehingga menang dari .text-white biasa. */
+    .bg-accent.text-white, .bg-accent .text-white { color: var(--accent-foreground) !important; }
+    .bg-accent-light.text-white, .bg-accent-light .text-white { color: var(--accent-light-foreground) !important; }
+    .hover\\:bg-accent.text-white:hover, .hover\\:bg-accent:hover .text-white { color: var(--accent-foreground) !important; }
+    .hover\\:bg-accent-light.text-white:hover, .hover\\:bg-accent-light:hover .text-white { color: var(--accent-light-foreground) !important; }
+    .bg-\\[\\#C8A44E\\].text-white, .bg-\\[\\#c8a44e\\].text-white { color: var(--accent-foreground) !important; }
+    .bg-\\[\\#d4b366\\].text-white, .bg-\\[\\#D4B366\\].text-white { color: var(--accent-light-foreground) !important; }
+
+    /* Prefixed variants (hover: / group-hover:): elemen ini tidak punya kelas text-white polos,
+       jadi pasangan polos di atas tidak cocok. */
+    .hover\\:bg-accent.hover\\:text-white:hover, .hover\\:bg-accent:hover .hover\\:text-white { color: var(--accent-foreground) !important; }
+    .hover\\:bg-accent-light.hover\\:text-white:hover, .hover\\:bg-accent-light:hover .hover\\:text-white { color: var(--accent-light-foreground) !important; }
+    .group:hover .group-hover\\:bg-accent.group-hover\\:text-white { color: var(--accent-foreground) !important; }
+    .group:hover .group-hover\\:bg-accent-light.group-hover\\:text-white { color: var(--accent-light-foreground) !important; }
 
     [class*="bg-[#C8A44E]/"], [class*="bg-[#c8a44e]/"] {
       background-color: color-mix(in srgb, var(--accent) 15%, transparent) !important;
