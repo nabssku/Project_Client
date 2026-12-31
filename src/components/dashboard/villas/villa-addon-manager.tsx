@@ -408,7 +408,7 @@ export function VillaAddonManager({
               <input
                 type="number"
                 min="0"
-                step="5000"
+                step="1"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 onKeyDown={(e) => {

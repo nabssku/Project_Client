@@ -669,7 +669,7 @@ export function VillaForm({ initialData }: VillaFormProps) {
               <input
                 type="number"
                 min={0}
-                step={50000}
+                step={1}
                 required
                 value={formData.pricePerNight}
                 onChange={(e) => setFormData({ ...formData, pricePerNight: Number(e.target.value) })}
@@ -690,7 +690,7 @@ export function VillaForm({ initialData }: VillaFormProps) {
               <input
                 type="number"
                 min={0}
-                step={50000}
+                step={1}
                 value={formData.priceWeekend ?? ""}
                 onChange={(e) => setFormData({ ...formData, priceWeekend: e.target.value })}
                 placeholder={`Default: ${formData.pricePerNight || 0}`}

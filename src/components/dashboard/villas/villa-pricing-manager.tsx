@@ -400,7 +400,7 @@ export function VillaPricingManager({
                   <input
                     type="number"
                     min="0"
-                    step="50000"
+                    step="1"
                     value={weekendPrice}
                     onChange={(e) => setWeekendPrice(e.target.value)}
                     placeholder={`Default reguler: ${basePrice}`}
@@ -519,7 +519,7 @@ export function VillaPricingManager({
                           <input
                             type="number"
                             min="0"
-                            step="50000"
+                            step="1"
                             value={currentValue}
                             onChange={(e) =>
                               setDailyRates((prev) => ({
@@ -660,7 +660,7 @@ export function VillaPricingManager({
                   <input
                     type="number"
                     min="0"
-                    step="50000"
+                    step="1"
                     required
                     placeholder="Misal: 2500000"
                     value={newPrice}
